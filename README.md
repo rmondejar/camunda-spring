@@ -1,171 +1,67 @@
-# Camunda Platform 8 - Get Started - Spring Boot
+# Time Off Request Example BPMN using Camunda  8 and Spring Boot
 
-This guide explains how to setup a Spring Boot project to automate a process using
-[Camunda Platform 8](https://camunda.com/products/cloud/).
+This repository demonstrates a simple Time Off approval process implemented with Spring Boot and Camunda Platform 8. You will:
+- Run a local Zeebe broker via Docker
+- Run the Spring Boot application connected to that broker
+- Drive the TimeOff process end-to-end using the provided cURL commands
 
-# Install dependencies
+![TimeOff Request.png](images/TimeOff%20Request.png)
 
-The [official Spring Zeebe SDK](https://docs.camunda.io/docs/next/apis-tools/spring-zeebe-sdk/getting-started/)
-provides a Zeebe client.
+[Camunda Platform 8](https://camunda.com/products/cloud/) orchestrates the workflow; the application auto-deploys the BPMN model at startup.
 
-```
-		<dependency>
-			<groupId>io.camunda</groupId>
-			<artifactId>spring-boot-starter-camunda-sdk</artifactId>
-			<version>${zeebe.version}</version>
-		</dependency>
-```
+## Requirements
 
-# Create Client
+Before getting started, make sure you have the following installed:
 
-If we want to connect to a Camunda Platform 8 SaaS cluster we need the `clusterId` from the 
-[Clusters details page](https://docs.camunda.io/docs/components/console/manage-clusters/create-cluster/),
-a `clientId` and `clientSecret` from a [client credentials pair](https://docs.camunda.io/docs/components/console/manage-clusters/manage-api-clients/). 
+- **Java SDK 21 or higher** - Install via sing [SDKMAN!](https://sdkman.io/):
+  ```bash
+  # Install SDKMAN!
+  curl -s "https://get.sdkman.io" | bash
+  
+  # Install Java 21 (or latest LTS)
+  sdk install java 21.0.8-tem   # Eclipse Temurin 21
+  ```
+- **Apache Maven 3.6+** - Install via SDKMAN:
+  ```bash
+  sdk install maven
+  ```
+- **Docker & Docker Compose** - [Get Docker](https://docs.docker.com/get-docker/)
 
-The credentails can be added to the application.properties.
+## Quickstart
 
-```properties
-zeebe.client.cloud.clusterId=365eed98-16c1-4096-bb57-eb8828ed131e
-zeebe.client.cloud.clientId=GZVO3ALYy~qCcD3MYq~sf0GIszNzLE_z
-zeebe.client.cloud.clientSecret=.RPbZc6q0d6uzRbB4LW.B8lCpsxbBEpmBX0AHQGzINf3.KK9RkzZW1aDaZ-7WYNJ
-```
-
-If you are using a self managed Camunda Platform 8 cluster, you create the client
-using the following application config, see
-[application.localhost.yaml](src/main/resources/application.localhost.properties).
-
-```properties
-zeebe.client.broker.gatewayAddress=127.0.0.1:26500
-zeebe.client.security.plaintext=true
-```
-
-To enable the Zeebe client integration annotate your application class with
-`@EnableZeebeClient`, see
-[ProcessApplication.java](src/main/java/io/camunda/getstarted/ProcessApplication.java).
-
-```java
-@SpringBootApplication
-@EnableZeebeClient
-public class ProcessApplication {
-
-  public static void main(String[] args) {
-    SpringApplication.run(ProcessApplication.class, args);
-  }
-
-}
-```
-
-# Deploy Process and Start Instance
-
-To deploy a process you can use the annotation `@Deployment`, which allows
-to specify a list of `resources` (e.g. from classpath) to be deployed on start up.
-
-```java
-@SpringBootApplication
-@EnableZeebeClient
-@Deployment(resources = "classpath:send-email.bpmn")
-public class ProcessApplication {
-
-  public static void main(String[] args) {
-    SpringApplication.run(ProcessApplication.class, args);
-  }
-
-}
-```
-
-To start a new instance you can specify the `bpmnProcessId`, i.e.
-`send-email` and **optionally** process variables.
-
-```java
-final ProcessInstanceEvent event =
-  client
-    .newCreateInstanceCommand()
-    .bpmnProcessId("send-email")
-    .latestVersion()
-    .variables(Map.of("message_content", "Hello from the Spring Boot get started"))
-    .send()
-    .join();
-
-LOG.info("Started instance for processDefinitionKey='{}', bpmnProcessId='{}', version='{}' with processInstanceKey='{}'",
-	event.getProcessDefinitionKey(), event.getBpmnProcessId(), event.getVersion(), event.getProcessInstanceKey());
-```
-
-For the complete code see the
-[`ProcessApplication.java`](src/main/java/io/camunda/getstarted/ProcessApplication.java) file. You can
-run it using the following command.
-
+1) Start Zeebe locally via Docker Compose (from the project root):
 ```bash
-mvn spring-boot:run
+docker compose up -d
 ```
 
-# Job Worker
-
-To complete a
-[service task](https://docs.camunda.io/docs/reference/bpmn-workflows/service-tasks/service-tasks/),
-a [job worker](https://docs.camunda.io/docs/product-manuals/concepts/job-workers) has
-to be subscribed the to task type defined in the process, i.e. `email`. For this
-the `@JobWorker` annotation can be used and the `type` has to be specified.
-
-```
-@JobWorker(type = "email")
-public void sendEmail(final ActivatedJob job) {
-  final String message_content = (String) job.getVariablesAsMap().get("message_content");
-  LOG.info("Sending email with message content: {}", message_content);
-}
-```
-
-For the complete code see the
-[EmailWorker.java](src/main/java/io/camunda/getstarted/EmailWorker.java) file. You can
-run it using the following command.
-
+2) Verify setup by running tests:
 ```bash
-mvn spring-boot:run
+mvn test
 ```
 
-To make an job available, a user task has to be completed, follow the
-instructions in [the guide](../README.md#complete-the-user-task).
-
-
-# Run locally with a self-managed Zeebe broker (no SaaS)
-
-If you want to run this project locally without Camunda SaaS, start a Zeebe broker on your machine and use the `localhost` Spring profile provided by this project.
-
-Prerequisites:
-- Docker and Docker Compose installed
-- Java 17 and Maven installed
-
-Steps:
-1. Start Zeebe locally via Docker Compose from the project root:
-   ```bash
-   docker compose up -d
-   # or: docker-compose up -d
-   ```
-   This starts a Zeebe broker exposing gRPC on 127.0.0.1:26500.
-
-2. Run the Spring Boot app with the `localhost` profile so it uses `application.localhost.properties`:
-   ```bash
-   mvn -Dspring-boot.run.profiles=localhost spring-boot:run
-   ```
-   Alternatively, if you run a packaged jar:
-   ```bash
-   SPRING_PROFILES_ACTIVE=localhost java -jar target/camunda-platform-get-started-spring-1.0.0-SNAPSHOT.jar
-   ```
-
-Configuration for the `localhost` profile is defined in
-[`src/main/resources/application.localhost.properties`](src/main/resources/application.localhost.properties):
-```
-zeebe.client.broker.gatewayAddress=127.0.0.1:26500
-zeebe.client.security.plaintext=true
+3) Run the Spring Boot app with the localhost profile (uses src/main/resources/application.localhost.properties):
+```bash
+mvn -Dspring-boot.run.profiles=localhost spring-boot:run
 ```
 
-# Blocking vs. Non-Blocking Code
+4) Interact with the TimeOff API using cURL commands below (see section: "TimeOff Request API: interact via curl").
 
-The code example to start a process instance used 
-```
-send().join()
-```
-which is a blocking call to wait for the issues command to be executed on the workflow engine. 
-While this is very straightforward to use and produces easy-to-read code, 
-blocking code is limited in terms of scalability. 
+The following endpoints are fully functional in this basic setup:
 
-This is discussed in more detail in [this blog post about writing good workers for Camunda Platform 8](https://blog.bernd-ruecker.com/writing-good-workers-for-camunda-cloud-61d322cad862).
+### Create a TimeOff Request
+```bash
+curl -X POST 'http://localhost:8080/timeOff?user=Alice' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "employeeName": "Alice",
+    "numberOfDays": 3,
+    "vacationDescription": "Family trip"
+  }'
+```
+
+### Retrieve a TimeOff Request
+```bash
+curl "http://localhost:8080/timeOff/1"
+```
+
+The process instance will be created successfully, but the approval workflow requires additional infrastructure to handle user tasks properly.

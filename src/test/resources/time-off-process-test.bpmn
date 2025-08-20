@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="definitions" targetNamespace="http://camunda.org/bpmn20" exporter="Camunda Web Modeler" exporterVersion="test-version" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.8.0">
+  <process id="timeOffRequestProcessTest" name="TimeOff Request Process (Test)" isExecutable="true">
+    <!-- Replace user tasks with service tasks for testing -->
+    <serviceTask id="AdjustTimeOffTask" name="Adjust TimeOff (Test)">
+      <extensionElements>
+        <zeebe:taskDefinition type="test-adjust-timeoff" />
+      </extensionElements>
+      <incoming>NotApprovedFlow</incoming>
+      <outgoing>TimeAdjustedFlow</outgoing>
+    </serviceTask>
+    
+    <sequenceFlow id="ApprovedFlow" name="Approved" sourceRef="ApprovedGateway" targetRef="SendEmail">
+      <conditionExpression xsi:type="tFormalExpression">=approvalStatus="APPROVED"</conditionExpression>
+    </sequenceFlow>
+    
+    <exclusiveGateway id="ApprovedGateway" name="Approved?">
+      <incoming>ReviewedFlow</incoming>
+      <outgoing>NotApprovedFlow</outgoing>
+      <outgoing>ApprovedFlow</outgoing>
+    </exclusiveGateway>
+    
+    <sequenceFlow id="TimeAdjustedFlow" name="" sourceRef="AdjustTimeOffTask" targetRef="ResendGateway" />
+    <sequenceFlow id="ReviewedFlow" sourceRef="ReviewTimeOffTask" targetRef="ApprovedGateway" />
+    <sequenceFlow id="GrantedFlow" name="" sourceRef="SendEmail" targetRef="GrantedEvent" />
+    <sequenceFlow id="StartFlow" sourceRef="StartEvent" targetRef="Gateway_0xwgrs7" />
+    
+    <endEvent id="GrantedEvent" name="Granted">
+      <incoming>GrantedFlow</incoming>
+    </endEvent>
+    
+    <sequenceFlow id="NotApprovedFlow" name="Not Approved" sourceRef="ApprovedGateway" targetRef="AdjustTimeOffTask">
+      <conditionExpression xsi:type="tFormalExpression">=approvalStatus!="APPROVED"</conditionExpression>
+    </sequenceFlow>
+    
+    <sequenceFlow id="ResendFlow" name="Resend" sourceRef="ResendGateway" targetRef="Gateway_0xwgrs7">
+      <conditionExpression xsi:type="tFormalExpression">=resendRequest=true</conditionExpression>
+    </sequenceFlow>
+    
+    <exclusiveGateway id="ResendGateway" name="Resend?">
+      <incoming>TimeAdjustedFlow</incoming>
+      <outgoing>WithdrawFlow</outgoing>
+      <outgoing>ResendFlow</outgoing>
+    </exclusiveGateway>
+    
+    <!-- Replace user task with service task for testing -->
+    <serviceTask id="ReviewTimeOffTask" name="Review TimeOff (Test)">
+      <extensionElements>
+        <zeebe:taskDefinition type="test-review-timeoff" />
+      </extensionElements>
+      <incoming>Flow_0if4w0s</incoming>
+      <outgoing>ReviewedFlow</outgoing>
+    </serviceTask>
+    
+    <serviceTask id="SendEmail" name="Send Email">
+      <extensionElements>
+        <zeebe:taskDefinition type="email" />
+      </extensionElements>
+      <incoming>ApprovedFlow</incoming>
+      <outgoing>GrantedFlow</outgoing>
+    </serviceTask>
+    
+    <startEvent id="StartEvent" name="Start TimeOff Request">
+      <outgoing>StartFlow</outgoing>
+    </startEvent>
+    
+    <sequenceFlow id="WithdrawFlow" name="Withdraw" sourceRef="ResendGateway" targetRef="WithdrawnEvent">
+      <conditionExpression xsi:type="tFormalExpression">=resendRequest=false</conditionExpression>
+    </sequenceFlow>
+    
+    <endEvent id="WithdrawnEvent" name="Withdrawn">
+      <incoming>WithdrawFlow</incoming>
+    </endEvent>
+    
+    <exclusiveGateway id="Gateway_0xwgrs7">
+      <incoming>ResendFlow</incoming>
+      <incoming>StartFlow</incoming>
+      <outgoing>Flow_0if4w0s</outgoing>
+    </exclusiveGateway>
+    
+    <sequenceFlow id="Flow_0if4w0s" sourceRef="Gateway_0xwgrs7" targetRef="ReviewTimeOffTask" />
+  </process>
+</definitions>

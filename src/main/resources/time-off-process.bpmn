@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" xmlns:camunda="http://camunda.org/bpmn" xmlns:camunda_1="http://activiti.org/bpmn" xmlns:xsd="http://www.w3.org/2001/XMLSchema" id="definitions" targetNamespace="http://camunda.org/bpmn20" exporter="Camunda Web Modeler" exporterVersion="a71ebc4" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.8.0" xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd">
+  <process id="timeOffRequestProcess" name="timeOff Request Process" isExecutable="true">
+    <userTask id="AdjustTimeOffTask" name="Adjust TimeOff">
+      <extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="AdjustTimeOff" />
+      </extensionElements>
+      <incoming>NotApprovedFlow</incoming>
+      <outgoing>TimeAdjustedFlow</outgoing>
+    </userTask>
+    <sequenceFlow id="ApprovedFlow" name="Approved" sourceRef="ApprovedGateway" targetRef="SendEmail">
+      <conditionExpression xsi:type="tFormalExpression">=approvalStatus="APPROVED"</conditionExpression>
+    </sequenceFlow>
+    <exclusiveGateway id="ApprovedGateway" name="Approved?">
+      <incoming>ReviewedFlow</incoming>
+      <outgoing>NotApprovedFlow</outgoing>
+      <outgoing>ApprovedFlow</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="TimeAdjustedFlow" name="" sourceRef="AdjustTimeOffTask" targetRef="ResendGateway" />
+    <sequenceFlow id="ReviewedFlow" sourceRef="ReviewTimeOffTask" targetRef="ApprovedGateway" />
+    <sequenceFlow id="GrantedFlow" name="" sourceRef="SendEmail" targetRef="GrantedEvent" />
+    <sequenceFlow id="StartFlow" sourceRef="StartEvent" targetRef="Gateway_0xwgrs7" />
+    <endEvent id="GrantedEvent" name="Granted">
+      <incoming>GrantedFlow</incoming>
+    </endEvent>
+    <sequenceFlow id="NotApprovedFlow" name="Not Approved" sourceRef="ApprovedGateway" targetRef="AdjustTimeOffTask">
+      <conditionExpression xsi:type="tFormalExpression">=approvalStatus!="APPROVED"</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="ResendFlow" name="Resend" sourceRef="ResendGateway" targetRef="Gateway_0xwgrs7">
+      <conditionExpression xsi:type="tFormalExpression">=resendRequest=true</conditionExpression>
+    </sequenceFlow>
+    <exclusiveGateway id="ResendGateway" name="Resend?">
+      <incoming>TimeAdjustedFlow</incoming>
+      <outgoing>WithdrawFlow</outgoing>
+      <outgoing>ResendFlow</outgoing>
+    </exclusiveGateway>
+    <userTask id="ReviewTimeOffTask" name="Review TimeOff">
+      <extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="ReviewTimeOff" />
+      </extensionElements>
+      <incoming>Flow_0if4w0s</incoming>
+      <outgoing>ReviewedFlow</outgoing>
+    </userTask>
+    <serviceTask id="SendEmail" name="Send Email">
+      <extensionElements>
+        <zeebe:taskDefinition type="email" />
+      </extensionElements>
+      <incoming>ApprovedFlow</incoming>
+      <outgoing>GrantedFlow</outgoing>
+    </serviceTask>
+    <startEvent id="StartEvent" name="Start &#10;TimeOff Request">
+      <outgoing>StartFlow</outgoing>
+    </startEvent>
+    <sequenceFlow id="WithdrawFlow" name="Withdraw" sourceRef="ResendGateway" targetRef="WithdrawnEvent">
+      <conditionExpression xsi:type="tFormalExpression">=resendRequest=false</conditionExpression>
+    </sequenceFlow>
+    <endEvent id="WithdrawnEvent" name="Withdrawn">
+      <incoming>WithdrawFlow</incoming>
+    </endEvent>
+    <exclusiveGateway id="Gateway_0xwgrs7">
+      <incoming>ResendFlow</incoming>
+      <incoming>StartFlow</incoming>
+      <outgoing>Flow_0if4w0s</outgoing>
+    </exclusiveGateway>
+    <sequenceFlow id="Flow_0if4w0s" sourceRef="Gateway_0xwgrs7" targetRef="ReviewTimeOffTask" />
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_vacationProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_vacationProcess" bpmnElement="timeOffRequestProcess">
+      <bpmndi:BPMNShape id="Activity_1bd346k_di" bpmnElement="AdjustTimeOffTask">
+        <omgdc:Bounds x="670" y="210" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1p0nds7_di" bpmnElement="ApprovedGateway" isMarkerVisible="true">
+        <omgdc:Bounds x="565" y="115" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="563" y="93" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_003uzxd_di" bpmnElement="GrantedEvent">
+        <omgdc:Bounds x="932" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="930" y="165" width="40" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1a85v20_di" bpmnElement="ResendGateway" isMarkerVisible="true">
+        <omgdc:Bounds x="825" y="225" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="827" y="203" width="45" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0f9dluh_di" bpmnElement="ReviewTimeOffTask">
+        <omgdc:Bounds x="410" y="100" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0uajndt_di" bpmnElement="SendEmail">
+        <omgdc:Bounds x="760" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_083wtsr_di" bpmnElement="StartEvent">
+        <omgdc:Bounds x="182" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="158" y="84.5" width="83" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1wytzta_di" bpmnElement="WithdrawnEvent">
+        <omgdc:Bounds x="932" y="232" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="924" y="275" width="52" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_0xwgrs7_di" bpmnElement="Gateway_0xwgrs7" isMarkerVisible="true">
+        <omgdc:Bounds x="295" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_0ferzkk_di" bpmnElement="ApprovedFlow">
+        <omgdi:waypoint x="615" y="140" />
+        <omgdi:waypoint x="760" y="140" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="665" y="122" width="48" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0v4ah2m_di" bpmnElement="TimeAdjustedFlow">
+        <omgdi:waypoint x="770" y="250" />
+        <omgdi:waypoint x="825" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0vsnjx1_di" bpmnElement="ReviewedFlow">
+        <omgdi:waypoint x="510" y="140" />
+        <omgdi:waypoint x="565" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1bfqw6w_di" bpmnElement="GrantedFlow">
+        <omgdi:waypoint x="860" y="140" />
+        <omgdi:waypoint x="932" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1ogwfhn_di" bpmnElement="StartFlow">
+        <omgdi:waypoint x="218" y="140" />
+        <omgdi:waypoint x="295" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_025o5fi_di" bpmnElement="NotApprovedFlow">
+        <omgdi:waypoint x="590" y="165" />
+        <omgdi:waypoint x="590" y="250" />
+        <omgdi:waypoint x="670" y="250" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="596" y="263" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1547dk3_di" bpmnElement="ResendFlow">
+        <omgdi:waypoint x="850" y="275" />
+        <omgdi:waypoint x="850" y="350" />
+        <omgdi:waypoint x="320" y="350" />
+        <omgdi:waypoint x="320" y="165" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="566" y="332" width="38" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1pyyurz_di" bpmnElement="WithdrawFlow">
+        <omgdi:waypoint x="875" y="250" />
+        <omgdi:waypoint x="932" y="250" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="881" y="232" width="46" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0if4w0s_di" bpmnElement="Flow_0if4w0s">
+        <omgdi:waypoint x="345" y="140" />
+        <omgdi:waypoint x="410" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
