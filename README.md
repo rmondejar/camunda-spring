@@ -1,19 +1,20 @@
-# Time Off Request Example BPMN using Camunda  8 and Spring Boot
+# Time Off Request Example BPMN using Camunda 8 and Spring Boot
 
-This repository demonstrates a simple Time Off approval process implemented with Spring Boot and Camunda Platform 8. You will:
-- Run a local Zeebe broker via Docker
+This repository demonstrates a simple Time Off approval process implemented with Spring Boot and Camunda Platform 8.
+You will:
+- Run a local Zeebe broker using Docker
 - Run the Spring Boot application connected to that broker
-- Drive the TimeOff process end-to-end using the provided cURL commands
+- Drive the Time Off process end-to-end using the provided cURL commands
 
 ![TimeOff Request.png](images/TimeOff%20Request.png)
 
-[Camunda Platform 8](https://camunda.com/products/cloud/) orchestrates the workflow; the application auto-deploys the BPMN model at startup.
+[Camunda Platform 8](https://camunda.com/products/cloud/) orchestrates the workflow. The BPMN model (`time-off-process.bpmn`) and user task forms (`*.form`) are auto-deployed.
 
 ## Requirements
 
 Before getting started, make sure you have the following installed:
 
-- **Java SDK 21 or higher** - Install via sing [SDKMAN!](https://sdkman.io/):
+- **Java SDK 21 or higher** - Install via [SDKMAN!](https://sdkman.io/):
   ```bash
   # Install SDKMAN!
   curl -s "https://get.sdkman.io" | bash
@@ -29,26 +30,24 @@ Before getting started, make sure you have the following installed:
 
 ## Quickstart
 
-1) Start Zeebe locally via Docker Compose (from the project root):
-```bash
-docker compose up -d
-```
-
-2) Verify setup by running tests:
+1) Verify the BPMN process and the glue code by running tests:
 ```bash
 mvn test
 ```
 
-3) Run the Spring Boot app with the localhost profile (uses src/main/resources/application.localhost.properties):
+2) Start Camunda 8 orchestration components locally (versions are pinned in `.env` to avoid incompatibilities): Zeebe, Tasklist, Operate, and Connectors
+```bash
+docker compose up -d
+```
+
+3) Run the Spring Boot app with the localhost profile (uses `application.localhost.properties`):
 ```bash
 mvn -Dspring-boot.run.profiles=localhost spring-boot:run
 ```
 
-4) Interact with the TimeOff API using cURL commands below (see section: "TimeOff Request API: interact via curl").
+4) Create and interact with a Time Off request via REST endpoints:
 
-The following endpoints are fully functional in this basic setup:
-
-### Create a TimeOff Request
+### Create a Time Off Request
 ```bash
 curl -X POST 'http://localhost:8080/timeOff?user=Alice' \
   -H 'Content-Type: application/json' \
@@ -58,10 +57,40 @@ curl -X POST 'http://localhost:8080/timeOff?user=Alice' \
     "vacationDescription": "Family trip"
   }'
 ```
+Sample response:
+```json
+{"version":1,"bpmnProcessId":"timeOffRequestProcess","processInstanceKey":2251799813685255,"variables":{"user":"Alice","numberOfDays":3,"employeeName":"Alice","approvalStatus":"PENDING","resendRequest":false,"timeOffDescription":"Family trip","approvalRemark":""},"id":1}
+```
 
-### Retrieve a TimeOff Request
+### Retrieve a Time Off Request
 ```bash
 curl "http://localhost:8080/timeOff/1"
 ```
+Sample response:
+```json
+{"employeeName":"Alice","numberOfDays":3,"timeOffDescription":"Family trip","approvalStatus":"PENDING","approvalRemark":"","resendRequest":false,"processInstanceId":"2251799813685255"}
+```
 
-The process instance will be created successfully, but the approval workflow requires additional infrastructure to handle user tasks properly.
+### Use Operate and Tasklist
+
+The process instance should now appear in Camunda Operate: http://localhost:8081/ (demo/demo).
+
+5) In Tasklist (http://localhost:8082/, demo/demo), assign the 'Review Time Off' user task to yourself, approve the request, and complete the task.
+
+6) In the Spring Boot app logs, you should see the following message:
+
+Sending email with message content: Time Off Request for Alice:
+Days: 3
+Description: sdfsdfsdf
+Status: APPROVED
+
+And in Operate, the process should be marked as completed: http://localhost:8081/
+
+### Retrieve the Time Off Request again to check the variables
+```bash
+curl "http://localhost:8080/timeOff/1"
+```
+Sample response:
+```json
+{"employeeName":"Alice","numberOfDays":3,"timeOffDescription":"Family trip","approvalStatus":"APPROVED","approvalRemark":"","resendRequest":false,"processInstanceId":"2251799813685255"}
+```

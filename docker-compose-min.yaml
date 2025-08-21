@@ -1,0 +1,96 @@
+version: "3.8"
+services:
+  zeebe:
+    image: camunda/zeebe:8.8.2
+    container_name: zeebe
+    environment:
+      - ZEEBE_BROKER_GATEWAY_NETWORK_PORT=26500
+      - ZEEBE_BROKER_NETWORK_MAXMESSAGESIZE=16MB
+      - ZEEBE_BROKER_GATEWAY_ENABLE=true
+      - ZEEBE_BROKER_GATEWAY_NETWORK_HOST=0.0.0.0
+    ports:
+      - "26500:26500"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/26500"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.3
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "curl -s http://localhost:9200 >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:23.0
+    command: ["start-dev","--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_USERNAME: postgres
+      KC_DB_PASSWORD: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/postgres
+    volumes:
+      # ⚠️ Provide a realm export that defines the 'camunda-platform' realm
+      # with demo users and OIDC clients for Identity & Tasklist:
+      - ./keycloak/realm-export:/opt/keycloak/data/import
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "18080:8080"
+
+  identity:
+    image: camunda/identity:8.8.2
+    environment:
+      IDENTITY_AUTH_PROVIDER: keycloak
+      IDENTITY_KEYCLOAK_URL: http://keycloak:8080
+      IDENTITY_KEYCLOAK_REALM: camunda-platform
+      IDENTITY_KEYCLOAK_CLIENT_ID: identity
+      IDENTITY_KEYCLOAK_CLIENT_SECRET: secret
+      IDENTITY_DATABASE_URL: jdbc:postgresql://postgres:5432/postgres
+      IDENTITY_DATABASE_USERNAME: postgres
+      IDENTITY_DATABASE_PASSWORD: postgres
+      SERVER_PORT: 8080
+    depends_on:
+      - keycloak
+      - postgres
+    ports:
+      - "8084:8080"
+
+  tasklist:
+    image: camunda/tasklist:8.8.2
+    environment:
+      CAMUNDA_TASKLIST_ZEEBE_GATEWAY_ADDRESS: zeebe:26500
+      CAMUNDA_TASKLIST_ELASTICSEARCH_URL: http://elasticsearch:9200
+      CAMUNDA_TASKLIST_AUTH_ENABLED: "true"
+      CAMUNDA_TASKLIST_IDENTITY_BASE_URL: http://identity:8080
+      SERVER_PORT: 8080
+    depends_on:
+      - zeebe
+      - elasticsearch
+      - identity
+    ports:
+      - "8081:8080"
